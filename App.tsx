@@ -71,7 +71,7 @@ const App: React.FC = () => {
             <div className="bg-indigo-500 p-2 rounded-lg">
               <Sparkles size={24} />
             </div>
-            <h1 className="text-xl font-bold tracking-tight">ContentGenius</h1>
+            <h1 className="text-xl font-bold tracking-tight">YHA Content</h1>
           </div>
           
           <nav className="space-y-1">
