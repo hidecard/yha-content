@@ -1,32 +1,59 @@
-
-import { GoogleGenAI, Type } from "@google/genai";
 import { ContentItem } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Declare global puter variable from Puter.js
+declare var puter: any;
+
+// Puter.ai chat function that wraps puter.ai.chat with streaming support
+async function puterChat(prompt: string, model: string = 'gemini-3-flash-preview', stream: boolean = true): Promise<string> {
+  if (stream) {
+    const response = await (puter as any).ai.chat(prompt, {
+      model: model,
+      stream: true
+    });
+    
+    let fullText = '';
+    for await (const part of response) {
+      if (part?.text) {
+        fullText += part.text;
+      }
+    }
+    return fullText;
+  } else {
+    const response = await (puter as any).ai.chat(prompt, {
+      model: model
+    });
+    return response;
+  }
+}
+
+// Helper to extract JSON from response text
+function extractJSON(text: string): any {
+  try {
+    // Try parsing directly
+    return JSON.parse(text);
+  } catch {
+    // Try finding JSON in the text
+    const jsonMatch = text.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+    if (jsonMatch) {
+      try {
+        return JSON.parse(jsonMatch[0]);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
 
 export const geminiService = {
   async generateIdeas(theme: string) {
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: `Generate 5-10 content ideas based on the theme: "${theme}". 
-      IMPORTANT: The response MUST be in Myanmar language (Burmese script). 
-      Return only a JSON array of objects with "title" and "description".`,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              description: { type: Type.STRING },
-            },
-            required: ['title', 'description'],
-          },
-        },
-      },
-    });
-    return JSON.parse(response.text || '[]');
+    const prompt = `Generate 5-10 content ideas based on the theme: "${theme}". 
+    IMPORTANT: The response MUST be in Myanmar language (Burmese script). 
+    Return only a JSON array of objects with "title" and "description".`;
+    
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return Array.isArray(result) ? result : [];
   },
 
   async generateDraft(title: string, description: string) {
@@ -43,21 +70,9 @@ export const geminiService = {
     IMPORTANT: The response MUST be in Myanmar language (Burmese script).
     Return a JSON object with a single key "draft" containing the full text.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            draft: { type: Type.STRING },
-          },
-          required: ['draft'],
-        },
-      },
-    });
-    return JSON.parse(response.text || '{ "draft": "" }');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return result || { draft: '' };
   },
 
   async getEngagementBooster(item: ContentItem, draftText?: string) {
@@ -74,23 +89,9 @@ export const geminiService = {
 
     Return a JSON object with "viewsTips", "likesTips", and "commentsTips".`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            viewsTips: { type: Type.STRING },
-            likesTips: { type: Type.STRING },
-            commentsTips: { type: Type.STRING },
-          },
-          required: ['viewsTips', 'likesTips', 'commentsTips'],
-        },
-      },
-    });
-    return JSON.parse(response.text || '{}');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return result || {};
   },
 
   async generateVisualIdeas(title: string, description: string) {
@@ -102,25 +103,9 @@ export const geminiService = {
     IMPORTANT: The response MUST be in Myanmar language (Burmese script).
     Return a JSON object with "imageIdeas" (array of strings) and "videoIdea" (string).`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            imageIdeas: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING }
-            },
-            videoIdea: { type: Type.STRING },
-          },
-          required: ['imageIdeas', 'videoIdea'],
-        },
-      },
-    });
-    return JSON.parse(response.text || '{ "imageIdeas": [], "videoIdea": "" }');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return result || { imageIdeas: [], videoIdea: '' };
   },
 
   async generateFutureStrategy(existingTitles: string[], timeframe: 'week' | 'month') {
@@ -131,26 +116,9 @@ export const geminiService = {
     IMPORTANT: The response MUST be in Myanmar language (Burmese script). 
     Return only a JSON array of objects with "title", "description", and "reasoning" (why this is good for the strategy).`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              description: { type: Type.STRING },
-              reasoning: { type: Type.STRING },
-            },
-            required: ['title', 'description', 'reasoning'],
-          },
-        },
-      },
-    });
-    return JSON.parse(response.text || '[]');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return Array.isArray(result) ? result : [];
   },
 
   async getGlobalEngagementAnalysis(items: ContentItem[]) {
@@ -166,26 +134,9 @@ export const geminiService = {
     Focus on hooks, thumbnails, and calls to action.
     Return a JSON array of objects with "target" (title or 'General'), "suggestion", and "priority" ('High' or 'Medium').`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              target: { type: Type.STRING },
-              suggestion: { type: Type.STRING },
-              priority: { type: Type.STRING },
-            },
-            required: ['target', 'suggestion', 'priority'],
-          },
-        },
-      },
-    });
-    return JSON.parse(response.text || '[]');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return Array.isArray(result) ? result : [];
   },
 
   async optimizeEngagement(content: string) {
@@ -196,23 +147,9 @@ export const geminiService = {
     3. Comments (e.g., call to action, asking questions)
     Return a JSON object with keys "forViews", "forLikes", and "forComments", each being a string.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            forViews: { type: Type.STRING },
-            forLikes: { type: Type.STRING },
-            forComments: { type: Type.STRING },
-          },
-          required: ['forViews', 'forLikes', 'forComments'],
-        },
-      },
-    });
-    return JSON.parse(response.text || '{}');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return result || {};
   },
 
   async getPreUploadTips(item: ContentItem) {
@@ -226,23 +163,9 @@ export const geminiService = {
     Suggest 1 specific tip for increasing VIEWS, 1 for LIKES, and 1 for COMMENTS.
     Return a JSON object with keys "viewsTip", "likesTip", "commentsTip".`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            viewsTip: { type: Type.STRING },
-            likesTip: { type: Type.STRING },
-            commentsTip: { type: Type.STRING },
-          },
-          required: ['viewsTip', 'likesTip', 'commentsTip'],
-        },
-      },
-    });
-    return JSON.parse(response.text || '{}');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return result || {};
   },
 
   async refineContent(content: string, type: 'hook' | 'rewrite' | 'hashtags') {
@@ -252,11 +175,7 @@ export const geminiService = {
       ? `Suggest relevant trending hashtags (can be English/Myanmar) for this content: "${content}"`
       : `Rewrite this content in Myanmar language to be more engaging and polished, including emojis: "${content}"`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-    });
-    return response.text || '';
+    return await puterChat(prompt, 'gemini-3-flash-preview');
   },
 
   async getRecommendations(item: ContentItem) {
@@ -272,25 +191,9 @@ export const geminiService = {
     Provide 3 specific task recommendations or improvements for this item in Myanmar language. 
     Return a JSON array of objects with "message", "type" (one of: 'improvement', 'missing', 'task'), and "priority" (one of: 'high', 'medium', 'low').`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              message: { type: Type.STRING },
-              type: { type: Type.STRING },
-              priority: { type: Type.STRING },
-            },
-            required: ['message', 'type', 'priority'],
-          },
-        },
-      },
-    });
-    return JSON.parse(response.text || '[]');
+    const text = await puterChat(prompt, 'gemini-3-flash-preview');
+    const result = extractJSON(text);
+    return Array.isArray(result) ? result : [];
   }
 };
+
